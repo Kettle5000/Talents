@@ -195,8 +195,6 @@ public class HandlerLearnByDoingConfig {
     public int placedBlockCooldownTicks = 12000;
     @SerialEntry(comment = "Kill XP is full once players (and their pets) took at least this share of the mob's max health off it, and less below that, so a mob farm that drops mobs to 1 health for a player to finish pays almost nothing. Fire, poison and the like don't count as the player's. 0 turns it off.")
     public double killPlayerDamageShare = 0.5;
-    @SerialEntry(comment = "Kill and hit XP from mobs a spawner made is multiplied by this (spawner farms). 1 = no change.")
-    public double spawnerMobFactor = 0.25;
 
     @SerialEntry(comment = "Attack XP per point of health a player's melee hit takes off a mob (overkill doesn't count), so everyone in a fight earns, not just the killing blow. Same guards as ranged hits.")
     public double meleeHitAttack = 0.1;

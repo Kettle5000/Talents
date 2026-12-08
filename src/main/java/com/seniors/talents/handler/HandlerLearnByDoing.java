@@ -301,7 +301,7 @@ public final class HandlerLearnByDoing {
         HandlerLearnByDoingConfig rates = rates();
         double xp = event.getDroppedExperience();
         if (isInfernal(mob)) xp += rates.infernalBonusXp;
-        xp *= spawnerFactor(mob) * playerDamageFactor(mob);
+        xp *= playerDamageFactor(mob);
         if (mob.getPersistentData().getBoolean(RANGED_KILL)) {
             give(player, AGILITY, xp * rates.rangedKillAgility);
             give(player, ATTACK, xp * rates.rangedKillAttack);
@@ -372,20 +372,8 @@ public final class HandlerLearnByDoing {
         }
     }
 
-    // persistent-data keys on a mob: health players took off it, and whether a spawner made it
-    private static final String PLAYER_DAMAGE = "talents_player_damage", FROM_SPAWNER = "talents_from_spawner";
-
-    /** Marks mobs a spawner made (vanilla and modded spawners spawn with the SPAWNER type). */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onFinalizeSpawn(net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn event) {
-        if (!event.isCanceled() && event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.SPAWNER)
-            event.getEntity().getPersistentData().putBoolean(FROM_SPAWNER, true);
-    }
-
-    /** Multiplier for kill and hit XP from this mob: spawnerMobFactor for spawner mobs, else 1. */
-    private static double spawnerFactor(LivingEntity mob) {
-        return mob.getPersistentData().getBoolean(FROM_SPAWNER) ? rates().spawnerMobFactor : 1;
-    }
+    // persistent-data key on a mob: health players (or their pets) took off it
+    private static final String PLAYER_DAMAGE = "talents_player_damage";
 
     // persistent-data keys on a mob: health worth of ranged / melee hits already counted on it (for the target caps)
     private static final String RANGED_HIT_TOTAL = "talents_ranged_hit_total", MELEE_HIT_TOTAL = "talents_melee_hit_total";
@@ -429,7 +417,7 @@ public final class HandlerLearnByDoing {
         double counts = Math.min(health, target.getMaxHealth() * cap - counted);
         if (counts <= 0) return 0;
         data.putDouble(key, counted + counts);
-        return counts * spawnerFactor(target);
+        return counts;
     }
 
     /**
