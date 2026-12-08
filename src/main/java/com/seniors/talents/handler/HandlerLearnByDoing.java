@@ -289,9 +289,9 @@ public final class HandlerLearnByDoing {
     }
 
     /**
-     * The mob's final XP drop feeds attack/defense/agility. Simple Difficulty blights and Champions change the
-     * drop through this same event at normal priority, so it's already in the amount here. Infernal Mobs instead
-     * spawns its own extra orbs, so that is added on top.
+     * The mob's final XP drop feeds attack/defense/agility, plus gathering (more for a melee kill with an axe, knife or
+     * shears). Simple Difficulty blights and Champions change the drop through this same event at normal priority, so
+     * it's already in the amount here. Infernal Mobs instead spawns its own extra orbs, so that is added on top.
      */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onXpDrop(LivingExperienceDropEvent event) {
@@ -306,9 +306,12 @@ public final class HandlerLearnByDoing {
             give(player, AGILITY, xp * rates.rangedKillAgility);
             give(player, ATTACK, xp * rates.rangedKillAttack);
             give(player, DEFENSE, xp * rates.rangedKillDefense);
+            give(player, GATHERING, xp * rates.killGathering);    // hunting: the base share (no tool did the work)
         } else {
             give(player, ATTACK, xp * rates.meleeKillAttack);
             give(player, DEFENSE, xp * rates.meleeKillDefense);
+            // hunting: the base share, or more when the killing blow came from a gathering tool (axe, knife, shears)
+            give(player, GATHERING, xp * rates.killGatheringShare(player.getMainHandItem()));
         }
     }
 

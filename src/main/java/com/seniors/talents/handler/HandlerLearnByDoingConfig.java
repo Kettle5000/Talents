@@ -55,6 +55,18 @@ public class HandlerLearnByDoingConfig {
     public double rangedKillDefense = 0.25;
     @SerialEntry(comment = "Extra XP counted for killing an Infernal Mobs elite. Infernal Mobs drops its own 25 XP outside the normal XP drop, so it isn't in the mob's dropped XP.")
     public double infernalBonusXp = 25.0;
+    // gathering from kills: hunting and butchering, more with a gathering tool (see HandlerLearnByDoing.onXpDrop)
+    @SerialEntry(comment = "Any kill (melee or ranged): share of the dropped XP that goes to gathering. A melee kill with a tool in killGatheringTools uses that tool's share instead.")
+    public double killGathering = 0.25;
+    // the weaker the tool is as a weapon, the more it pays: axes are everyday weapons (0.5), knives hit weakly (1.0) and
+    // shears hit weakest of all (1.5), so the slower kill is paid back in gathering
+    @SerialEntry(comment = "Melee kill with a gathering tool in the main hand: that tool's share of the dropped XP for gathering (instead of killGathering), as \"item_id=share\" or \"#tag=share\". An exact item id wins, then tags in this order.")
+    public List<String> killGatheringTools = Arrays.asList(
+            "#minecraft:axes=0.5",
+            "#forge:tools/axes=0.5",
+            "#forge:tools/knives=1.0",
+            "#simple_difficulty:knives=1.0",
+            "#forge:shears=1.5");
 
     // damage
     @SerialEntry(comment = "Defense XP per point of damage (half a heart) taken from a mob or player that gets through to your health, after armor. 0 = off: defense comes from what armor and shields stop instead.")
@@ -79,9 +91,9 @@ public class HandlerLearnByDoingConfig {
     public double placeBuilding = 0.25;
 
     // fishing, breeding, smelting, brewing, levels spent
-    @SerialEntry(comment = "Share of a catch's vanilla XP (1 to 6) that goes to gathering.")
+    @SerialEntry(comment = "Multiplier for fishing's gathering XP: each catch gives fishingJunk, fishingFish or fishingTreasure (below) times this.")
     public double fishingGathering = 1.0;
-    @SerialEntry(comment = "Share of breeding's vanilla XP (1 to 7) that goes to farming.")
+    @SerialEntry(comment = "Farming XP for breeding: a random 1 to 7 (like vanilla's breeding XP) times this. breedHealthFarming is added on top.")
     public double breedingFarming = 1.0;
     @SerialEntry(comment = "Share of a furnace recipe's XP given when you take the output: food -> farming, ingots/gems/nuggets -> mining, anything else -> building.")
     public double smelting = 1.0;
@@ -355,6 +367,31 @@ public class HandlerLearnByDoingConfig {
         if (exact != null) return exact;
         for (Map.Entry<TagKey<Item>, UseXp> tag : parsedUseTags) if (stack.is(tag.getKey())) return tag.getValue();
         return null;
+    }
+
+    // parsed killGatheringTools: "item_id" or "#tag" -> share, in config order (rebuilt on config reload)
+    private transient List<String> parsedKillToolsFrom;
+    private transient Map<String, Double> parsedKillTools;
+
+    /**
+     * Gathering share of a melee kill's dropped XP for the weapon used: the killGatheringTools entry for it (exact item id
+     * first, then tags in config order), or killGathering when it isn't a listed gathering tool.
+     */
+    public double killGatheringShare(ItemStack weapon) {
+        if (parsedKillToolsFrom != killGatheringTools) {
+            parsedKillTools = parseIdValues(killGatheringTools, "kill gathering tool");
+            parsedKillToolsFrom = killGatheringTools;
+        }
+        if (weapon.isEmpty()) return killGathering;
+        ResourceLocation id = ForgeRegistries.ITEMS.getKey(weapon.getItem());
+        Double exact = id == null ? null : parsedKillTools.get(id.toString());
+        if (exact != null) return exact;
+        for (Map.Entry<String, Double> entry : parsedKillTools.entrySet()) {
+            if (!entry.getKey().startsWith("#")) continue;
+            ResourceLocation tag = ResourceLocation.tryParse(entry.getKey().substring(1));
+            if (tag != null && weapon.is(TagKey.create(Registries.ITEM, tag))) return entry.getValue();
+        }
+        return killGathering;
     }
 
     /** Value from a per-tier list (index clamped to the list; 0 if the list is empty). */
