@@ -253,7 +253,9 @@ public class AptitudeCapability implements INBTSerializable<CompoundTag> {
 
     public void deserializeNBT(CompoundTag nbt) {
         for (Aptitude aptitude : RegistryAptitudes.APTITUDES_REGISTRY.get().getValues().stream().toList()){
-            this.aptitudeLevel.put(aptitude.getName(), nbt.getInt("aptitude." + aptitude.getName()));
+            // an aptitude added after this save was made starts at 1, like a new player's (getInt would give 0)
+            String key = "aptitude." + aptitude.getName();
+            this.aptitudeLevel.put(aptitude.getName(), nbt.contains(key) ? nbt.getInt(key) : 1);
             this.aptitudeXp.put(aptitude.getName(), nbt.getDouble("aptitudeXp." + aptitude.getName()));   // 0 in old saves
         }
         for (Passive passive : RegistryPassives.PASSIVES_REGISTRY.get().getValues().stream().toList()){

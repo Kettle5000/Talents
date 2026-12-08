@@ -766,5 +766,6 @@ public final class HandlerLearnByDoing {
         DIRTY.remove(event.getEntity().getUUID());
         USES.remove(event.getEntity().getUUID());
         LAST_ACTIVE.remove(event.getEntity().getUUID());
+        DEBUG.remove(event.getEntity().getUUID());   // the debug log is per session
     }
 }

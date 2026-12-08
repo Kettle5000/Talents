@@ -7,6 +7,7 @@ import com.seniors.talents.common.capability.AptitudeCapability;
 import com.seniors.talents.handler.HandlerCommonConfig;
 import com.seniors.talents.registry.RegistryCommonEvents;
 import com.seniors.talents.registry.RegistrySkills;
+import com.seniors.talents.utils.ResourceLoader;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,24 +33,34 @@ public class DodgePacket {
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
+            if (player != null) apply(player, this.left);   // before the event, so listeners never get a null player
+        });
+        ctx.get().setPacketHandled(true);
+    }
+
+    /**
+     * Sidesteps the player in direction {@code left} (0 forward, 1 back, 2 left, 3 right), if allowed. The same checks
+     * the client does before sending are repeated, since a modified client can send this any time: Sidestep unlocked
+     * and on, no dodge-deny effect, not crouching, no water at the head; then on the ground and off cooldown. Returns
+     * whether the player dodged (public for tests).
+     */
+    public static boolean apply(ServerPlayer player, short left) {
+            if (AptitudeCapability.get(player) == null || !RegistrySkills.SIDESTEP.get().isEnabled(player)) return false;
+            if (ResourceLoader.DodgeDenyEffect != null && player.hasEffect(ResourceLoader.DodgeDenyEffect)) return false;
+            if (player.isCrouching() || !player.level().getBlockState(player.blockPosition().above()).getFluidState().isEmpty()) return false;
             DodgeEvent event = new DodgeEvent(player);
             MinecraftForge.EVENT_BUS.post(event);
             if (event.isCanceled()) {
-            	return;
+            	return false;
             }
-            if (player == null) return;
-            // Perform same checks server-side
-            if (AptitudeCapability.get(player) == null) return;
-    		AptitudeCapability cap = AptitudeCapability.get(player);
-    		if (!cap.getToggleSkill(RegistrySkills.SIDESTEP.get())) return;
-            if (player.onGround() && !player.isSpectator() && player.getDeltaMovement().y <= 0 && !RegistryCommonEvents.DODGE_CD.containsKey(player)) {
+            if (player.onGround() && !player.isSpectator() && player.getDeltaMovement().y <= 0 && !RegistryCommonEvents.DODGE_CD.containsKey(player.getUUID())) {
             	var config = HandlerCommonConfig.HANDLER.instance();
             	float yaw = (float)Math.toRadians(player.getYRot());
 				double x = -Math.sin(yaw);
 		        double z =  Math.cos(yaw);
-		        RegistryCommonEvents.DODGE_CD.put(player, config.sidestepCooldown);
+		        RegistryCommonEvents.DODGE_CD.put(player.getUUID(), config.sidestepCooldown);
 		        double xVel = 0, zVel = 0;
-            	switch(this.left) {
+            	switch(left) {
             		case 0 -> { //Forward
             			xVel = x * config.sidestepPower;
                         zVel = z * config.sidestepPower;
@@ -75,8 +86,8 @@ public class DodgePacket {
             	player.setDeltaMovement(delta.x + xVel, 0.25d, delta.z + zVel);
                 player.hasImpulse = true;
                 player.hurtMarked = true;
+                return true;
             }
-        });
-        ctx.get().setPacketHandled(true);
+            return false;
     }
 }

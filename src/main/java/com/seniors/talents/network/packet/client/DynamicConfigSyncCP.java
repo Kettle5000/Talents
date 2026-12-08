@@ -139,7 +139,8 @@ public class DynamicConfigSyncCP {
         playersMaxGlobalLevel = buffer.readInt();
 
         // Read all arrays from string
-        String[] all = buffer.readUtf().split("\\|");
+        // -1 keeps empty fields (an empty array at the end would otherwise be dropped and the read run off the end)
+        String[] all = buffer.readUtf().split("\\|", -1);
 
         int index = 0;
 
@@ -334,9 +335,9 @@ public class DynamicConfigSyncCP {
                 config.convergenceRequiredLevel = this.convergenceRequiredLevel;
                 config.safePortRequiredLevel = this.safePortRequiredLevel;
                 config.sidestepRequiredLevel = this.sidestepRequiredLevel;
-
-                // Save client config
-                HandlerCommonConfig.HANDLER.save();
+                // not saved: these are the server's values, only for this session. Saving them rewrote the player's own
+                // config (and so their singleplayer worlds) with every server they joined. The client reloads its own
+                // file when it leaves the server (TalentsClient).
             }
         });
         context.setPacketHandled(true);
@@ -350,7 +351,9 @@ public class DynamicConfigSyncCP {
         ServerNetworking.sendToAllClients(new DynamicConfigSyncCP());
     }
 
+    // an empty array is written as "" (split drops nothing here: see the -1 in the reader)
     private int[] parse(String data) {
+        if (data.isEmpty()) return new int[0];
         return Arrays.stream(data.split(","))
                 .mapToInt(Integer::parseInt)
                 .toArray();

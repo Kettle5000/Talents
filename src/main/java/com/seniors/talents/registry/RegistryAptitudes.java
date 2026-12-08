@@ -41,7 +41,13 @@ public class RegistryAptitudes {
     }
 
     public static Aptitude getAptitude(String aptitudeName) {
-        return APTITUDES_REGISTRY.get().getValues().stream().collect(Collectors.toMap(Aptitude::getName, Aptitude::get)).get(aptitudeName.toLowerCase());
+        // first match by name (null if none, or for a null name); no map rebuilt per call, and two entries with the
+        // same path in different namespaces can't throw. Locale.ROOT so "I" lowercases right on Turkish systems.
+        if (aptitudeName == null) return null;
+        String name = aptitudeName.toLowerCase(java.util.Locale.ROOT);
+        for (Aptitude aptitude : APTITUDES_REGISTRY.get().getValues())
+            if (aptitude.getName().equals(name)) return aptitude.get();
+        return null;
     }
 }
 

@@ -14,7 +14,10 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class HandlerAptitude {
-    private static Map<String, List<com.seniors.talents.client.core.Aptitudes>> Aptitudes;
+    // volatile: in singleplayer the client and server threads both read and replace these
+    private static volatile Map<String, List<com.seniors.talents.client.core.Aptitudes>> Aptitudes;
+    // bumped whenever the locks are replaced, so a lookup that raced a replace doesn't cache a stale lock
+    private static volatile int GENERATION;
 
     // Item -> its lock (NO_LOCK if none), so item checks skip building the "namespace:path" string every time.
     // Concurrent because in single player the client and server threads both read it.
@@ -45,6 +48,7 @@ public class HandlerAptitude {
 
         // Replace the old aptitudes map so client lock items doesn't affect while playing on server.
         Aptitudes = aptitudeMap;
+        GENERATION++;
         BY_ITEM.clear();
     }
 
@@ -80,25 +84,33 @@ public class HandlerAptitude {
     public static void ForceRefresh(){
         HandlerLockItemsConfig.HANDLER.load();
         Aptitudes = getAptitude();
+        GENERATION++;
         BY_ITEM.clear();
     }
 
     public static List<Aptitudes> getValue(String key) {
-        if (Aptitudes == null) {
-            Aptitudes = getAptitude(); // Cache the items with their respective aptitudes, so it doesn't try to read the items every time (:
+        // read the field once: in singleplayer another thread can invalidate() it between a null check and a second
+        // read, which would throw
+        Map<String, List<Aptitudes>> map = Aptitudes;
+        if (map == null) {
+            map = getAptitude(); // Cache the items with their respective aptitudes, so it doesn't try to read the items every time (:
+            Aptitudes = map;
         }
 
-        return Aptitudes.get(key);
+        return map.get(key);
     }
 
     /** The lock on an item (null if it has none), cached per item. */
     public static List<Aptitudes> getValue(Item item) {
         List<Aptitudes> lock = BY_ITEM.get(item);
         if (lock == null) {
+            int generation = GENERATION;
             ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
             List<Aptitudes> found = id == null ? null : getValue(id.toString());
             lock = found == null ? NO_LOCK : found;
-            BY_ITEM.put(item, lock);
+            // only cache it if the locks weren't replaced while this was being worked out, else a stale lock from
+            // the old list could be stored after the clear and stay until the next change
+            if (generation == GENERATION) BY_ITEM.put(item, lock);
         }
         return lock == NO_LOCK ? null : lock;
     }
@@ -106,6 +118,7 @@ public class HandlerAptitude {
     /** Forgets the cached locks so they're rebuilt from the lock list (after tag locks are added to it). */
     public static void invalidate() {
         Aptitudes = null;
+        GENERATION++;
         BY_ITEM.clear();
     }
 

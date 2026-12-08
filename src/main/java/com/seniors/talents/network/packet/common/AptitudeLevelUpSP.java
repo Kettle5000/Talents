@@ -3,6 +3,7 @@ package com.seniors.talents.network.packet.common;
 import com.seniors.talents.common.capability.AptitudeCapability;
 import com.seniors.talents.handler.HandlerCommonConfig;
 import com.seniors.talents.handler.HandlerLearnByDoing;
+import com.seniors.talents.integration.KubeJSIntegration;
 import com.seniors.talents.network.ServerNetworking;
 import com.seniors.talents.network.packet.client.SyncAptitudeCapabilityCP;
 import com.seniors.talents.registry.RegistryAptitudes;
@@ -35,32 +36,43 @@ public class AptitudeLevelUpSP {
         NetworkEvent.Context context = supplier.get();
         context.enqueueWork(() -> {
             ServerPlayer player = context.getSender();
-            if (player != null) {
-                AptitudeCapability capability = AptitudeCapability.get(player);
-                Aptitude aptitudePlayer = RegistryAptitudes.getAptitude(this.aptitude);
-                int aptitudeLevel = capability.getAptitudeLevel(aptitudePlayer);
-                // with learn by doing, levels above learnByDoingMaxBoughtLevel only come from what the player does
-                if (!HandlerLearnByDoing.canBuyLevel(player, aptitudeLevel)) return;   // creative can always buy
-
-                boolean canLevelUpAptitude = (player.isCreative()
-                        || AptitudeLevelUpSP.requiredPoints(aptitudeLevel) <= player.totalExperience
-                        || AptitudeLevelUpSP.requiredExperienceLevels(aptitudeLevel) <= player.experienceLevel);
-
-                if (!canLevelUpAptitude){
-                    Talents.getLOGGER().info("Received level up packet without the required EXP needed to level up, skipping packet...");
-                    return;
-                }
-
-                int requiredPoints = requiredPoints(aptitudeLevel);
-
-                capability.addAptitudeLevel(aptitudePlayer, 1);
-                SyncAptitudeCapabilityCP.send(player);
-                if (!player.isCreative()) {
-                    addPlayerXP(player, requiredPoints * -1);
-                }
-            }
+            if (player != null) apply(player, this.aptitude);
         });
         context.setPacketHandled(true);
+    }
+
+    /**
+     * Buys one level of an aptitude for the player, if they're allowed to. Every check the level-up button does on
+     * the client is repeated here, since a modified client can send this packet whenever it likes: a known aptitude,
+     * below the max level, below the global level limit, buyable with learn by doing, enough real XP, and not
+     * cancelled by a KubeJS script. Returns whether the level was bought (public for tests).
+     */
+    public static boolean apply(ServerPlayer player, String aptitudeName) {
+        AptitudeCapability capability = AptitudeCapability.get(player);
+        Aptitude aptitudePlayer = RegistryAptitudes.getAptitude(aptitudeName);
+        if (capability == null || aptitudePlayer == null) return false;   // unknown name from the client
+        HandlerCommonConfig config = HandlerCommonConfig.HANDLER.instance();
+        int aptitudeLevel = capability.getAptitudeLevel(aptitudePlayer);
+        // at the max level the XP would be taken for nothing (addAptitudeLevel clamps)
+        if (aptitudeLevel >= config.aptitudeMaxLevel) return false;
+        if (capability.getGlobalLevel() >= config.playersMaxGlobalLevel) return false;
+        // with learn by doing, levels above learnByDoingMaxBoughtLevel only come from what the player does
+        if (!HandlerLearnByDoing.canBuyLevel(player, aptitudeLevel)) return false;   // creative can always buy
+
+        // the player's real XP: totalExperience isn't lowered when levels are spent on enchanting or anvils, so it
+        // only ever grows and can't be trusted here
+        int requiredPoints = requiredPoints(aptitudeLevel);
+        if (!player.isCreative() && requiredPoints > getPlayerXP(player)) {
+            Talents.getLOGGER().info("Received level up packet without the required EXP needed to level up, skipping packet...");
+            return false;
+        }
+        // KubeJS scripts can cancel a level up; the client asks too, but only the server's answer counts
+        if (KubeJSIntegration.isModLoaded() && new KubeJSIntegration().postLevelUpEvent(player, aptitudePlayer)) return false;
+
+        capability.addAptitudeLevel(aptitudePlayer, 1);
+        if (!player.isCreative()) addPlayerXP(player, -requiredPoints);
+        SyncAptitudeCapabilityCP.send(player);
+        return true;
     }
 
     public static int getPlayerXP(Player player) {
@@ -77,8 +89,8 @@ public class AptitudeLevelUpSP {
         return 7 + level * 2;
     }
 
-    public void addPlayerXP(Player player, int amount) {
-        int experience = getPlayerXP(player) + amount;
+    public static void addPlayerXP(Player player, int amount) {
+        int experience = Math.max(0, getPlayerXP(player) + amount);   // never below 0 XP
         player.totalExperience = experience;
         player.experienceLevel = getLevelForExperience(experience);
         int expForLevel = getExperienceForLevel(player.experienceLevel);

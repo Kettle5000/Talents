@@ -152,8 +152,9 @@ public class Skill {
         return requiredLevel > 0 && AptitudeCapability.get().getToggleSkill(this);
     }
 
+    /** On and unlocked: a skill left on after the player's aptitude dropped below its level doesn't count. */
     public boolean canSkill(Player player) {
-        return requiredLevel > 0 && AptitudeCapability.get(player).getToggleSkill(this);
+        return isEnabled(player);
     }
 
     public boolean getToggle() {

@@ -6,6 +6,7 @@ import com.seniors.talents.common.command.*;
 import com.seniors.talents.handler.HandlerLearnByDoing;
 import com.seniors.talents.handler.HandlerCommonConfig;
 import com.seniors.talents.network.packet.client.*;
+import com.seniors.talents.network.packet.common.AptitudeLevelUpSP;
 import com.seniors.talents.registry.passive.Passive;
 import com.seniors.talents.registry.skills.ConvergenceSkill;
 import com.seniors.talents.registry.skills.Skill;
@@ -129,7 +130,9 @@ public class RegistryCommonEvents {
 	@SuppressWarnings("removal")
 	private static final TagKey<Item> Ingots = TagKey.create(Registries.ITEM, new ResourceLocation("forge", "ingots"));
 	public static final Map<UUID, Long> disrupted = new HashMap<>();
-	public static final HashMap<Player, Integer> DODGE_CD = new HashMap<>();
+	// player UUID -> Sidestep cooldown ticks left (by UUID, not the player object, so a player who logs out or
+	// respawns mid-cooldown doesn't keep their old object, and its world, in the map; cleared on logout too)
+	public static final HashMap<UUID, Integer> DODGE_CD = new HashMap<>();
 	
 	@SubscribeEvent
 	public static void onTagsUpdated(TagsUpdatedEvent event) {
@@ -151,6 +154,12 @@ public class RegistryCommonEvents {
                 ResourceLoader.load();
             }
         }
+    }
+
+    /** Forgets a player's Sidestep cooldown when they leave. */
+    @SubscribeEvent
+    public static void onPlayerLoggedOutEvent(PlayerEvent.PlayerLoggedOutEvent event) {
+        DODGE_CD.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
@@ -335,12 +344,12 @@ public class RegistryCommonEvents {
 	public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
 		Player player = event.player;
 		if (event.phase == TickEvent.Phase.END && player != null) {
-			if (DODGE_CD.containsKey(player) && event.side == LogicalSide.SERVER) {
-				int dodge_cd = DODGE_CD.get(player) - 1;
+			if (event.side == LogicalSide.SERVER && DODGE_CD.containsKey(player.getUUID())) {
+				int dodge_cd = DODGE_CD.get(player.getUUID()) - 1;
 				if (dodge_cd <= 0) {
-					DODGE_CD.remove(player);
+					DODGE_CD.remove(player.getUUID());
 				} else {
-					DODGE_CD.put(player, dodge_cd);
+					DODGE_CD.put(player.getUUID(), dodge_cd);
 				}
 			}
 			if (!player.isCreative()) {
@@ -943,7 +952,10 @@ public class RegistryCommonEvents {
         if (!isGolden(stack)) return;
         int damage = stack.getDamageValue();
         int repairs = 0;
-        while (repairs < 3 && damage > 2 && player.totalExperience > repairs) {
+        // the player's real XP points: totalExperience isn't lowered when levels are spent on enchanting or anvils,
+        // so it would keep paying for repairs (and magic XP) the player can't afford
+        int xp = AptitudeLevelUpSP.getPlayerXP(player);
+        while (repairs < 3 && damage > 2 && xp > repairs) {
             damage -= 3;   // 1 XP point per 3 durability
             repairs++;
         }

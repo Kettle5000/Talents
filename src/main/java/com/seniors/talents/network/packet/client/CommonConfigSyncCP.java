@@ -341,15 +341,14 @@ public class CommonConfigSyncCP {
                 config.sidestepPower = this.sidestepPower;
                 config.dodgeDenyEffect = this.dodgeDenyEffect;
                 
-                //we calculate here anyways
-                @SuppressWarnings("removal")
-        		ResourceLocation dodgedenyloc = new ResourceLocation(this.dodgeDenyEffect);
-        		if (ForgeRegistries.MOB_EFFECTS.containsKey(dodgedenyloc)) {
+                //we calculate here anyways (tryParse: a malformed id from the server is ignored instead of throwing)
+        		ResourceLocation dodgedenyloc = ResourceLocation.tryParse(this.dodgeDenyEffect);
+        		if (dodgedenyloc != null && ForgeRegistries.MOB_EFFECTS.containsKey(dodgedenyloc)) {
         			ResourceLoader.DodgeDenyEffect = ForgeRegistries.MOB_EFFECTS.getValue(dodgedenyloc);		
         		}
-                
-                // Save client config
-                HandlerCommonConfig.HANDLER.save();
+                // not saved: these are the server's values, only for this session. Saving them rewrote the player's own
+                // config (and so their singleplayer worlds) with every server they joined. The client reloads its own
+                // file when it leaves the server (TalentsClient).
             }
         });
         context.setPacketHandled(true);

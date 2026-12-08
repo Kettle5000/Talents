@@ -33,22 +33,30 @@ public class PassiveLevelUpSP {
         context.enqueueWork(() -> {
             ServerPlayer player = context.getSender();
 
-            if (player != null) {
-				AptitudeCapability capability = AptitudeCapability.get(player);
-
-				Passive passive = RegistryPassives.getPassive(this.passive);
-				int xpcost = passive.getXPCost(passive.getLevel(player));
-				int levelcost = passive.getLevelCost(passive.getLevel(player));
-				if (player.experienceLevel < levelcost) {
-					// player.displayClientMessage(Component.translatable("passive.talents.not_enough_xp", levelcost), true);
-					return;
-				}
-				HandlerLearnByDoing.spendXpPoints(player, xpcost);   // buying a passive isn't magic XP
-				capability.addPassiveLevel(passive, 1);
-                SyncAptitudeCapabilityCP.send(player);
-            }
+            if (player != null) apply(player, this.passive);
         });
         context.setPacketHandled(true);
+    }
+
+    /**
+     * Buys one level of a passive, if allowed. The client's button checks the same things, but a modified client can
+     * send this packet anyway: a known passive, not at its max level (the XP would be taken for nothing, or the cost
+     * lookup would run off the end of its array), the aptitude level the next passive level needs, and enough XP
+     * levels. Returns whether it was bought (public for tests).
+     */
+    public static boolean apply(ServerPlayer player, String passiveName) {
+        AptitudeCapability capability = AptitudeCapability.get(player);
+        Passive passive = RegistryPassives.getPassive(passiveName);
+        if (capability == null || passive == null) return false;   // unknown name from the client
+        int level = passive.getLevel(player);
+        if (level >= passive.getMaxLevel() || level >= passive.xpcosts.length) return false;
+        if (capability.getAptitudeLevel(passive.aptitude) < passive.levelsRequired[level]) return false;
+        int levelcost = passive.getLevelCost(level);
+        if (player.experienceLevel < levelcost) return false;
+        HandlerLearnByDoing.spendXpPoints(player, passive.getXPCost(level));   // buying a passive isn't magic XP
+        capability.addPassiveLevel(passive, 1);
+        SyncAptitudeCapabilityCP.send(player);
+        return true;
     }
 
     public static void send(Passive passive) {

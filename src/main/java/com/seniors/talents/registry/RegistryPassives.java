@@ -171,7 +171,11 @@ public class RegistryPassives {
     }
 
     public static Passive getPassive(String passiveName) {
-        return PASSIVES_REGISTRY.get().getValues().stream().collect(Collectors.toMap(Passive::getName, Passive::get)).get(passiveName);
+        // first match by name (null if none); no map rebuilt per call, and duplicate names can't throw
+        if (passiveName == null) return null;
+        for (Passive passive : PASSIVES_REGISTRY.get().getValues())
+            if (passive.getName().equals(passiveName)) return passive.get();
+        return null;
     }
 }
 

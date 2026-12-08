@@ -40,19 +40,23 @@ public final class LearnByDoingTaming {
     // the tamer when the path knows them (event, Lycanites), else looked up by the owner UUID
     private record Pending(Entity animal, UUID owner, ServerPlayer tamer) {}
 
-    private static final List<Pending> PENDING = new ArrayList<>();
-    // > 0 while a TamableAnimal reads its save data, where it sets the owner it already had
-    private static int loading;
+    // synchronized: a mod can tame or load entities off the server thread
+    private static final List<Pending> PENDING = java.util.Collections.synchronizedList(new ArrayList<>());
+    // > 0 while a TamableAnimal reads its save data, where it sets the owner it already had. Per thread: in
+    // singleplayer the client thread loads entities too, and some mods load them on their own threads, so one shared
+    // counter could be left off by another thread's load and let a loaded pet through (or block a real tame).
+    private static final ThreadLocal<int[]> loading = ThreadLocal.withInitial(() -> new int[1]);
 
     private LearnByDoingTaming() {}
 
     /** MixEntityLoad: an entity is reading its save (or a summon's NBT), so owners set now aren't new tames. */
     public static void beginLoad() {
-        loading++;
+        loading.get()[0]++;
     }
 
     public static void endLoad() {
-        loading = Math.max(0, loading - 1);
+        int[] depth = loading.get();
+        depth[0] = Math.max(0, depth[0] - 1);
     }
 
     /** MixTamableAnimal: a TamableAnimal with no owner got one. */
@@ -73,17 +77,20 @@ public final class LearnByDoingTaming {
     }
 
     private static void queue(Entity animal, UUID owner, ServerPlayer tamer) {
-        if (loading == 0 && owner != null && !animal.level().isClientSide && HandlerLearnByDoing.enabled())
+        if (loading.get()[0] == 0 && owner != null && !animal.level().isClientSide && HandlerLearnByDoing.enabled())
             PENDING.add(new Pending(animal, owner, tamer));
     }
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        loading = 0;   // safety: a save that threw halfway would otherwise leave this set
+        loading.get()[0] = 0;   // safety: a save that threw halfway would otherwise leave this set (server thread's)
         if (PENDING.isEmpty()) return;
-        List<Pending> now = new ArrayList<>(PENDING);
-        PENDING.clear();
+        List<Pending> now;
+        synchronized (PENDING) {   // copy and clear as one step, so nothing queued in between is lost
+            now = new ArrayList<>(PENDING);
+            PENDING.clear();
+        }
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
         for (Pending pending : now) reward(server, pending);

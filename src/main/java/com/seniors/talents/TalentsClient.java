@@ -37,6 +37,17 @@ public class TalentsClient {
                     TalentsClient.OPEN_JUSTLEVELING_SCREEN.consumeClick())
                 TalentsClient.client.setScreen(new TalentsScreen());
         }
+
+        /**
+         * Leaving a world or server: the config syncs put the server's values in memory without saving them, so load
+         * the player's own config files back for whatever they play next.
+         */
+        @SubscribeEvent
+        public static void onLoggingOut(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+            HandlerCommonConfig.HANDLER.load();
+            com.seniors.talents.handler.HandlerConvergenceItemsConfig.HANDLER.load();
+            com.seniors.talents.network.packet.client.LearnByDoingConfigSyncCP.rates = null;
+        }
     }
 
     @EventBusSubscriber(modid = Talents.MOD_ID, value = {Dist.CLIENT}, bus = Mod.EventBusSubscriber.Bus.MOD)

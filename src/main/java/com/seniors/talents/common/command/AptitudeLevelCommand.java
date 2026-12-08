@@ -18,6 +18,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 public class AptitudeLevelCommand {
+    // level arguments only have a lower bound: aptitudeMaxLevel can change after registration (/updateaptitudelevel),
+    // so set and add clamp to the current max when they run
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 (Commands.literal("aptitudes").requires(source -> source.hasPermission(2)))
@@ -28,16 +30,16 @@ public class AptitudeLevelCommand {
                                         .executes(source -> getAptitude(source, EntityArgument.getPlayer(source, "player"), source.getArgument("aptitude", String.class)))
                                 )
                                 .then(Commands.literal("set")
-                                        .then(Commands.argument("level", IntegerArgumentType.integer(1, HandlerCommonConfig.HANDLER.instance().aptitudeMaxLevel))
+                                        .then(Commands.argument("level", IntegerArgumentType.integer(1))
                                             .executes(source -> setAptitude(source, EntityArgument.getPlayer(source, "player"), source.getArgument("aptitude", String.class), IntegerArgumentType.getInteger(source, "level")))
                                         )
                                 )
                                 .then(Commands.literal(("add"))
-                                        .then(Commands.argument("level", IntegerArgumentType.integer(1, HandlerCommonConfig.HANDLER.instance().aptitudeMaxLevel))
+                                        .then(Commands.argument("level", IntegerArgumentType.integer(1))
                                                 .executes(source -> addAptitude(source, EntityArgument.getPlayer(source, "player"), source.getArgument("aptitude", String.class), IntegerArgumentType.getInteger(source, "level"))))
                                 )
                                 .then(Commands.literal(("subtract"))
-                                        .then(Commands.argument("level", IntegerArgumentType.integer(1, HandlerCommonConfig.HANDLER.instance().aptitudeMaxLevel))
+                                        .then(Commands.argument("level", IntegerArgumentType.integer(1))
                                                 .executes(source -> subtractAptitude(source, EntityArgument.getPlayer(source, "player"), source.getArgument("aptitude", String.class), IntegerArgumentType.getInteger(source, "level")))
                                         )
                                 )
@@ -75,7 +77,8 @@ public class AptitudeLevelCommand {
                 source.getSource().sendFailure(Component.translatable("commands.message.capability.not_found"));
                 return 0;
             }
-            capability.setAptitudeLevel(aptitude, setLevel);
+            // the max level is read now, not when the command was registered, so /updateaptitudelevel applies at once
+            capability.setAptitudeLevel(aptitude, Math.min(setLevel, HandlerCommonConfig.HANDLER.instance().aptitudeMaxLevel));
             SyncAptitudeCapabilityCP.send(player);
 
             source.getSource().sendSuccess(() -> Component.translatable("commands.message.aptitude.set", player.getName().copy().withStyle(ChatFormatting.BOLD), Component.literal(String.valueOf(capability.getAptitudeLevel(aptitude))).withStyle(ChatFormatting.BOLD), Component.translatable(aptitude.getKey()).withStyle(ChatFormatting.BOLD)), false);

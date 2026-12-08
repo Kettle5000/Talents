@@ -12,9 +12,9 @@ public class ResourceLoader {
 	public static int dodge_cd;
 	
 	public static void load() {
-		@SuppressWarnings("removal")
-		ResourceLocation dodgedenyloc = new ResourceLocation(HandlerCommonConfig.HANDLER.instance().dodgeDenyEffect);
-		if (ForgeRegistries.MOB_EFFECTS.containsKey(dodgedenyloc)) {
+		// tryParse: a malformed id in the config is ignored instead of throwing
+		ResourceLocation dodgedenyloc = ResourceLocation.tryParse(HandlerCommonConfig.HANDLER.instance().dodgeDenyEffect);
+		if (dodgedenyloc != null && ForgeRegistries.MOB_EFFECTS.containsKey(dodgedenyloc)) {
 			DodgeDenyEffect = ForgeRegistries.MOB_EFFECTS.getValue(dodgedenyloc);		
 		}
 		dodge_cd = HandlerCommonConfig.HANDLER.instance().sidestepCooldown;

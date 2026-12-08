@@ -119,7 +119,11 @@ public class RegistrySkills {
     }
 
     public static Skill getSkill(String skillName) {
-        return SKILLS_REGISTRY.get().getValues().stream().collect(Collectors.toMap(Skill::getName, Skill::get)).get(skillName);
+        // first match by name (null if none); no map rebuilt per call, and duplicate names can't throw
+        if (skillName == null) return null;
+        for (Skill skill : SKILLS_REGISTRY.get().getValues())
+            if (skill.getName().equals(skillName)) return skill.get();
+        return null;
     }
 }
 
