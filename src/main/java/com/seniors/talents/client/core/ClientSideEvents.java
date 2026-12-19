@@ -1,5 +1,6 @@
 package com.seniors.talents.client.core;
 
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -45,6 +46,12 @@ import com.seniors.talents.utils.ResourceLoader;
 public class ClientSideEvents {
 
 	public static int cd;
+	// When a modifier dodge key (Alt, Ctrl, Shift, Super) went down, in ms; 0 = not held
+	private static long modifierDodgePressedAt;
+	// Set when another key is pressed while the modifier dodge key is held (Alt+Tab, Ctrl+C...)
+	private static boolean dodgeTapBroken;
+	// Longest hold of a modifier dodge key that still counts as a tap
+	private static final long MODIFIER_TAP_MS = 400;
 	@SuppressWarnings("removal")
 	private static ResourceLocation undershirt_texture = new ResourceLocation(Talents.MOD_ID,"textures/overlay/damaged0.png");
 
@@ -52,7 +59,9 @@ public class ClientSideEvents {
 	@SubscribeEvent
 	public static void onKeyInput(InputEvent.Key event) {
 		Minecraft instance = Minecraft.getInstance();
-		if (instance.isPaused()) return;
+		// No dodge or ledge grab while a menu, chat or inventory is open (the Esc menu doesn't pause in
+		// multiplayer) or while the game window isn't focused
+		if (instance.isPaused() || instance.screen != null || !instance.isWindowActive()) return;
 		LocalPlayer player = instance.player;
 		//Ledge Grab ability
 		if (player != null) {
@@ -95,11 +104,14 @@ public class ClientSideEvents {
 				}
 			}
 			//Dodge ability
+			// Read the dodge key first, for every key event: a modifier dodge key needs to know when other
+			// keys are pressed while it's held
+			boolean fireDodge = dodgeKeyFired(event.getKey(), event.getAction());
 			AptitudeCapability cap = AptitudeCapability.get(player);
 			if (!cap.getToggleSkill(RegistrySkills.SIDESTEP.get())) return;
 			if ((ResourceLoader.DodgeDenyEffect != null) && player.hasEffect(ResourceLoader.DodgeDenyEffect)) return;
 			if (cd <= 0 && !player.isCrouching() && player.onGround() && player.level().getBlockState(player.blockPosition().above()).getFluidState().isEmpty()) {
-				if (TalentsClient.DODGE_KEY.getKey().getValue() == event.getKey() && event.getAction() == GLFW.GLFW_PRESS) {
+				if (fireDodge) {
 					var config = HandlerCommonConfig.HANDLER.instance();
             		if (instance.options.keyUp.isDown()) {
 						short direction = 0;
@@ -137,10 +149,45 @@ public class ClientSideEvents {
 		}
 	}
     
+    /**
+     * True when this key event should dodge. A normal dodge key dodges when it's pressed. A modifier dodge key
+     * (Alt, Ctrl, Shift, Super) dodges when it's released after a quick tap with no other key pressed in between,
+     * so key combinations like Alt+Tab never dodge.
+     */
+    private static boolean dodgeKeyFired(int key, int action) {
+        if (TalentsClient.DODGE_KEY.getKey().getValue() != key) {
+            // another key pressed while a modifier dodge key is held: it's a combination, not a dodge
+            if (action == GLFW.GLFW_PRESS) dodgeTapBroken = true;
+            return false;
+        }
+        if (!isModifierKey(key)) return action == GLFW.GLFW_PRESS;
+        if (action == GLFW.GLFW_PRESS) {
+            modifierDodgePressedAt = Util.getMillis();
+            dodgeTapBroken = false;
+            return false;
+        }
+        if (action != GLFW.GLFW_RELEASE) return false;
+        boolean tap = modifierDodgePressedAt > 0 && !dodgeTapBroken
+                && Util.getMillis() - modifierDodgePressedAt <= MODIFIER_TAP_MS;
+        modifierDodgePressedAt = 0;
+        return tap;
+    }
+
+    // Alt, Ctrl, Shift and Super (Windows key), left or right
+    private static boolean isModifierKey(int key) {
+        return key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT
+                || key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL
+                || key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT
+                || key == GLFW.GLFW_KEY_LEFT_SUPER || key == GLFW.GLFW_KEY_RIGHT_SUPER;
+    }
+
     @SubscribeEvent
     public static void clientTick(ClientTickEvent event) {
         if (event.phase == Phase.END) {
             Minecraft instance = Minecraft.getInstance();
+            // the window lost focus (Alt+Tab): forget a half-done modifier tap, so its release after coming
+            // back can't dodge
+            if (instance != null && !instance.isWindowActive()) modifierDodgePressedAt = 0;
             if (instance != null && !instance.isPaused()) {
             	if (cd > 0) {
                 	cd--;

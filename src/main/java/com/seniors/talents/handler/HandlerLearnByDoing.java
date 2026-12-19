@@ -180,8 +180,13 @@ public final class HandlerLearnByDoing {
      */
     public static int lockLevel(Item item) {
         List<Aptitudes> locks = HandlerAptitude.getValue(item);
+        // a lock above the highest aptitude level (the pack's Magic 69420) means nobody can use the item at all, not
+        // that it's late-game, so it counts as no lock: otherwise one such item (a vanilla fishing rod in a battle
+        // tower chest) was worth tens of thousands of points and maxed an aptitude at once
+        int max = HandlerCommonConfig.HANDLER.instance().aptitudeMaxLevel;
         int level = 0;
-        if (locks != null) for (Aptitudes lock : locks) level = Math.max(level, lock.getAptitudeLvl());
+        if (locks != null) for (Aptitudes lock : locks)
+            if (lock.getAptitudeLvl() <= max) level = Math.max(level, lock.getAptitudeLvl());
         return level;
     }
 
