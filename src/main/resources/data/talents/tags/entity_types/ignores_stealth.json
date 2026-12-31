@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "lycanitesmobs:rahovart",
+      "required": false
+    },
+    {
+      "id": "lycanitesmobs:asmodeus",
+      "required": false
+    },
+    {
+      "id": "lycanitesmobs:amalgalich",
+      "required": false
+    }
+  ]
+}

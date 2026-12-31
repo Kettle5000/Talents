@@ -762,8 +762,10 @@ public class RegistryCommonEvents {
 					.getModifiers(AttributeModifier.Operation.ADDITION).stream()
 					.mapToDouble(AttributeModifier::getAmount).sum();
 			LivingEntity mob = event.getEntity();
-			float vision = (float) mob.getAttributeValue(Attributes.FOLLOW_RANGE) * (1 - flatFromAdditions);
-			if (mob.distanceToSqr(player) >= vision * vision) {
+			// no passive, no effect; and a mob knows who hit it (vanilla forgets after 5 seconds)
+			if (flatFromAdditions <= 0 || mob.getLastHurtByMob() == player || mob.getType().is(RegistryTags.Entities.IGNORES_STEALTH)) return;
+			float vision = HandlerCommonConfig.HANDLER.instance().stealthBaseDistance * (1 - flatFromAdditions);
+			if (mob.distanceToSqr(player) > vision * vision) {
 				event.setNewTarget(null);
 			}
 		}

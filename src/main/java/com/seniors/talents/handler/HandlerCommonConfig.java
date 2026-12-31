@@ -177,7 +177,12 @@ public class HandlerCommonConfig {
     @SerialEntry(comment = "Stealth range detection passive value at max level")
     @AutoGen(category = "common", group = "passives")
     @FloatField(min = 0.0f, max = 0.99f)
-    public float stealthvalue = 0.75f;
+    public float stealthvalue = 0.625f;
+
+    @SerialEntry(comment = "Blocks a sneaking player with the stealth passive is seen from, before the passive shortens it: 16 with 0.625 at max level is 6 blocks. The same for every mob, whatever its follow range")
+    @AutoGen(category = "common", group = "passives")
+    @FloatField(min = 0.0f, max = 128.0f)
+    public float stealthBaseDistance = 16.0f;
 
     @SerialEntry(comment = "Stealth range passive levels. Careful when modifying the length of the array!")
     public int[] stealthLevels = new int[]{28, 28, 29, 29, 30, 30, 31, 31, 32, 32};
