@@ -201,6 +201,12 @@ repositories {
         }
     }
 
+    // JEI (optional compile-time API)
+    maven {
+        name = 'Jared (JEI)'
+        url = 'https://maven.blamejared.com/'
+    }
+
     // L2 Tabs
     flatDir{
         dirs 'libs'
@@ -266,6 +272,10 @@ dependencies {
 
     // Gecko Lib compatibility
     runtimeOnly fg.deobf("curse.maven:geckolib-388172:5460309")
+
+    // JEI is optional at runtime; only its API is needed to compile.
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
 
     // QuiltMC Parsers
     implementation("org.quiltmc.parsers:json:0.2.1")

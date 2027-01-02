@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
@@ -35,6 +36,7 @@ import com.seniors.talents.TalentsClient;
 import com.seniors.talents.client.gui.UnderShirtOverlayHandler;
 import com.seniors.talents.common.capability.AptitudeCapability;
 import com.seniors.talents.handler.HandlerCommonConfig;
+import com.seniors.talents.integration.JeiScholarHook;
 import com.seniors.talents.network.ServerNetworking;
 import com.seniors.talents.network.packet.common.DodgePacket;
 import com.seniors.talents.network.packet.common.LedgeGrabPacket;
@@ -261,6 +263,11 @@ public class ClientSideEvents {
         }
     }
     
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        JeiScholarHook.reset();
+    }
+
     public static void triggerDodge() {
     	cd = HandlerCommonConfig.HANDLER.instance().sidestepCooldown;
     }
