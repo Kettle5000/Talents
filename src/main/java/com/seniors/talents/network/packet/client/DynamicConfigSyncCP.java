@@ -1,6 +1,7 @@
 package com.seniors.talents.network.packet.client;
 
 import com.seniors.talents.handler.HandlerCommonConfig;
+import com.seniors.talents.integration.JeiScholarHook;
 import com.seniors.talents.network.ServerNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -335,6 +336,7 @@ public class DynamicConfigSyncCP {
                 config.convergenceRequiredLevel = this.convergenceRequiredLevel;
                 config.safePortRequiredLevel = this.safePortRequiredLevel;
                 config.sidestepRequiredLevel = this.sidestepRequiredLevel;
+                JeiScholarHook.onStateMaybeChanged();
                 // not saved: these are the server's values, only for this session. Saving them rewrote the player's own
                 // config (and so their singleplayer worlds) with every server they joined. The client reloads its own
                 // file when it leaves the server (TalentsClient).

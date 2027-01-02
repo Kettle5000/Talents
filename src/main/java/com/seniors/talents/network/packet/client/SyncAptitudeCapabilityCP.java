@@ -1,6 +1,7 @@
 package com.seniors.talents.network.packet.client;
 
 import com.seniors.talents.common.capability.AptitudeCapability;
+import com.seniors.talents.integration.JeiScholarHook;
 import com.seniors.talents.network.ServerNetworking;
 
 import java.util.function.Supplier;
@@ -29,7 +30,10 @@ public class SyncAptitudeCapabilityCP {
 
     public void handle(Supplier<NetworkEvent.Context> supplier) {
         NetworkEvent.Context context = supplier.get();
-        context.enqueueWork(() -> AptitudeCapability.get().deserializeNBT(this.nbt));
+        context.enqueueWork(() -> {
+            AptitudeCapability.get().deserializeNBT(this.nbt);
+            JeiScholarHook.onStateMaybeChanged();
+        });
 
         context.setPacketHandled(true);
     }
